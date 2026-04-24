@@ -1,0 +1,403 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+#app{max-width:960px;margin:0 auto;padding:10px;font-family:var(--font-sans,'Segoe UI',Arial,sans-serif)}
+.controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;justify-content:center}
+.year-btn{padding:5px 14px;border-radius:20px;border:0.5px solid var(--color-border-secondary,#ccc);background:var(--color-background-primary,#fff);color:var(--color-text-secondary,#555);font-size:12px;cursor:pointer;font-family:inherit;transition:all .15s}
+.year-btn:hover{background:var(--color-background-secondary,#f0f0f0)}
+.year-btn.active{background:#2c2c2a;color:#fff;border-color:#2c2c2a}
+.view-btn{padding:5px 12px;border-radius:20px;border:0.5px solid var(--color-border-secondary,#aaa);background:var(--color-background-primary,#fff);color:var(--color-text-secondary,#444);font-size:12px;cursor:pointer;font-family:inherit;transition:all .15s}
+.view-btn.active{background:#185FA5;color:#fff;border-color:#185FA5}
+#map-wrap{background:var(--color-background-primary,#fff);border-radius:10px;border:0.5px solid var(--color-border-tertiary,#ddd);padding:10px;position:relative}
+#map-svg{width:100%;display:block;cursor:default}
+.legend{display:flex;flex-wrap:wrap;gap:5px 12px;margin-top:8px;justify-content:center;font-size:11px;color:var(--color-text-secondary,#555)}
+.leg-item{display:flex;align-items:center;gap:4px}
+.leg-sw{width:12px;height:12px;border-radius:2px;border:0.5px solid rgba(0,0,0,.1);flex-shrink:0}
+.summary{background:var(--color-background-secondary,#fff8f0);border:0.5px solid var(--color-border-secondary,#f0c090);border-radius:6px;padding:6px 12px;font-size:11px;color:var(--color-text-secondary,#8a4000);text-align:center;margin-top:8px}
+.tip{position:fixed;pointer-events:none;background:var(--color-background-primary,#fff);border:0.5px solid var(--color-border-secondary,#ccc);border-radius:8px;padding:8px 11px;font-size:12px;color:var(--color-text-primary,#222);box-shadow:0 2px 12px rgba(0,0,0,.13);display:none;max-width:210px;z-index:9999;line-height:1.6}
+.tip strong{color:#c04020}
+.caption{font-size:10px;color:var(--color-text-secondary,#aaa);text-align:center;margin-top:5px}
+#chart-wrap{background:var(--color-background-primary,#fff);border-radius:10px;border:0.5px solid var(--color-border-tertiary,#ddd);padding:14px;margin-top:10px;display:none}
+path.cell{stroke:rgba(255,255,255,0.7);stroke-width:0.8;cursor:pointer;transition:opacity .12s}
+path.cell:hover{opacity:.72;stroke-width:1.5;stroke:#fff}
+</style>
+
+<div id="app">
+  <div class="controls">
+    <span style="font-size:11px;color:var(--color-text-secondary);font-weight:500">Tahun:</span>
+    <button class="year-btn active" onclick="setYear(2020)">2020</button>
+    <button class="year-btn" onclick="setYear(2021)">2021</button>
+    <button class="year-btn" onclick="setYear(2022)">2022</button>
+    <button class="year-btn" onclick="setYear(2023)">2023</button>
+    <button class="year-btn" onclick="setYear(2024)">2024</button>
+    <button class="year-btn" onclick="setYear(2025)">2025</button>
+    <span style="width:1px;height:18px;background:var(--color-border-tertiary);margin:0 2px"></span>
+    <button class="view-btn active" id="vbtn-map" onclick="setView('map')">Peta</button>
+    <button class="view-btn" id="vbtn-trend" onclick="setView('trend')">Tren</button>
+  </div>
+
+  <div id="map-wrap">
+    <div style="font-size:13px;font-weight:500;text-align:center;margin-bottom:2px;color:var(--color-text-primary)" id="mtitle"></div>
+    <div style="font-size:11px;text-align:center;color:var(--color-text-secondary);margin-bottom:6px" id="msub"></div>
+    <svg id="map-svg" viewBox="0 0 860 480"></svg>
+    <div class="legend">
+      <div class="leg-item"><span class="leg-sw" style="background:#c8c8c4"></span>Tidak diuji</div>
+      <div class="leg-item"><span class="leg-sw" style="background:#B5D4F4"></span>Diuji, negatif</div>
+      <div class="leg-item"><span class="leg-sw" style="background:#FAC775"></span>Positif 1–2</div>
+      <div class="leg-item"><span class="leg-sw" style="background:#D85A30"></span>Positif 3–10</div>
+      <div class="leg-item"><span class="leg-sw" style="background:#A32D2D"></span>Positif &gt;10</div>
+    </div>
+    <div class="summary" id="sumbar"></div>
+    <p class="caption">Hover untuk detail · Klik untuk tanya lebih lanjut · Sumber: Lab Keswan Jawa Tengah</p>
+  </div>
+
+  <div id="chart-wrap">
+    <div style="font-size:13px;font-weight:500;margin-bottom:10px;color:var(--color-text-primary)">Tren CFT Positif Brucellosis Jawa Tengah, 2020–2025</div>
+    <svg id="chart-svg" viewBox="0 0 760 300" style="width:100%;overflow:visible"></svg>
+    <div class="legend" style="margin-top:6px">
+      <div class="leg-item"><span class="leg-sw" style="background:#D85A30"></span>Sampel positif CFT</div>
+      <div class="leg-item"><span class="leg-sw" style="background:#185FA5;border-radius:50%"></span>Kab/kota dengan kasus</div>
+    </div>
+    <p class="caption">Sumber: Data surveilans Lab Keswan Jawa Tengah 2020–2025</p>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script>
+const CFT={
+  2020:{"Banyumas":{pos:1,tot:808,hwn:"Sapi"},"Boyolali":{pos:14,tot:54,hwn:"Sapi"},"Grobogan":{pos:0,tot:6,hwn:"Sapi"},"Kota Semarang":{pos:4,tot:5,hwn:"Sapi"},"Magelang":{pos:0,tot:1,hwn:"Lain-lain"},"Purworejo":{pos:0,tot:231,hwn:"Kambing"},"Semarang":{pos:0,tot:19,hwn:"Lain-lain"},"Wonosobo":{pos:2,tot:3,hwn:"Sapi"}},
+  2021:{"Banyumas":{pos:14,tot:16,hwn:"Sapi"},"Batang":{pos:0,tot:1,hwn:"Sapi"},"Boyolali":{pos:25,tot:49,hwn:"Sapi"},"Cilacap":{pos:6,tot:6,hwn:"Sapi"},"Kota Pekalongan":{pos:3,tot:3,hwn:"Sapi"},"Kota Semarang":{pos:8,tot:22,hwn:"Sapi"},"Pemalang":{pos:1,tot:1,hwn:"Sapi"}},
+  2022:{"Banyumas":{pos:0,tot:2,hwn:"Sapi"},"Boyolali":{pos:41,tot:168,hwn:"Sapi"},"Kudus":{pos:1,tot:1,hwn:"Sapi FH"},"Magelang":{pos:4,tot:4,hwn:"Sapi FH"},"Semarang":{pos:1,tot:1,hwn:"Sapi FH"}},
+  2023:{"Banyumas":{pos:3,tot:3,hwn:"Sapi"},"Boyolali":{pos:7,tot:30,hwn:"Sapi"},"Magelang":{pos:12,tot:15,hwn:"Sapi"},"Semarang":{pos:0,tot:25,hwn:"Sapi"},"Tegal":{pos:0,tot:13,hwn:"Sapi"},"Wonosobo":{pos:1,tot:5,hwn:"Sapi FH"}},
+  2024:{"Banyumas":{pos:1,tot:1,hwn:"Sapi FH"},"Boyolali":{pos:10,tot:51,hwn:"Sapi"},"Karanganyar":{pos:0,tot:45,hwn:"Domba/Kambing"},"Semarang":{pos:0,tot:36,hwn:"Kambing"}},
+  2025:{"Batang":{pos:2,tot:2,hwn:"Sapi FH"},"Boyolali":{pos:4,tot:14,hwn:"Sapi/Sapi FH"},"Karanganyar":{pos:0,tot:19,hwn:"Domba/Kambing"},"Kebumen":{pos:0,tot:80,hwn:"Sapi"},"Kudus":{pos:6,tot:6,hwn:"Sapi Perah"},"Magelang":{pos:0,tot:3,hwn:"Kambing"},"Semarang":{pos:0,tot:53,hwn:"Kambing"}}
+};
+
+// Districts with projected coordinates (W=860, H=480, center 110.05,-7.22, scale 6300)
+const W=860,H=480;
+const proj=d3.geoMercator().center([110.05,-7.22]).scale(6300).translate([W/2,H/2]);
+
+const DIST=[
+  {name:"Cilacap",lon:108.82,lat:-7.72},
+  {name:"Banyumas",lon:109.23,lat:-7.52},
+  {name:"Purbalingga",lon:109.37,lat:-7.39},
+  {name:"Banjarnegara",lon:109.68,lat:-7.39},
+  {name:"Kebumen",lon:109.66,lat:-7.67},
+  {name:"Purworejo",lon:110.00,lat:-7.71},
+  {name:"Wonosobo",lon:109.90,lat:-7.37},
+  {name:"Magelang",lon:110.22,lat:-7.58},
+  {name:"Boyolali",lon:110.60,lat:-7.53},
+  {name:"Klaten",lon:110.61,lat:-7.71},
+  {name:"Sukoharjo",lon:110.84,lat:-7.68},
+  {name:"Wonogiri",lon:111.02,lat:-7.82},
+  {name:"Karanganyar",lon:111.03,lat:-7.60},
+  {name:"Sragen",lon:111.03,lat:-7.43},
+  {name:"Grobogan",lon:110.90,lat:-7.21},
+  {name:"Blora",lon:111.42,lat:-7.07},
+  {name:"Rembang",lon:111.36,lat:-6.71},
+  {name:"Pati",lon:111.03,lat:-6.76},
+  {name:"Kudus",lon:110.84,lat:-6.80},
+  {name:"Jepara",lon:110.67,lat:-6.59},
+  {name:"Demak",lon:110.68,lat:-6.90},
+  {name:"Semarang",lon:110.44,lat:-7.17},
+  {name:"Temanggung",lon:110.17,lat:-7.31},
+  {name:"Kendal",lon:110.20,lat:-6.92},
+  {name:"Batang",lon:109.73,lat:-6.91},
+  {name:"Pekalongan",lon:109.62,lat:-7.01},
+  {name:"Pemalang",lon:109.38,lat:-6.89},
+  {name:"Tegal",lon:109.14,lat:-6.87},
+  {name:"Brebes",lon:108.88,lat:-6.87},
+  {name:"Kota Magelang",lon:110.22,lat:-7.47},
+  {name:"Surakarta",lon:110.83,lat:-7.56},
+  {name:"Salatiga",lon:110.50,lat:-7.33},
+  {name:"Kota Semarang",lon:110.42,lat:-6.99},
+  {name:"Kota Pekalongan",lon:109.68,lat:-6.89},
+  {name:"Kota Tegal",lon:109.13,lat:-6.87}
+];
+
+// Manual label offsets to avoid crowding
+// [dx, dy] from centroid in SVG units, and anchor: 'start'|'middle'|'end'
+const LABEL_CONFIG={
+  "Cilacap":       {dx:-18,dy:0,  anchor:"end"},
+  "Banyumas":      {dx:-14,dy:0,  anchor:"end"},
+  "Purbalingga":   {dx:0,  dy:-14,anchor:"middle"},
+  "Banjarnegara":  {dx:0,  dy:-14,anchor:"middle"},
+  "Kebumen":       {dx:-14,dy:0,  anchor:"end"},
+  "Purworejo":     {dx:0,  dy:14, anchor:"middle"},
+  "Wonosobo":      {dx:-14,dy:0,  anchor:"end"},
+  "Magelang":      {dx:-14,dy:0,  anchor:"end"},
+  "Boyolali":      {dx:14, dy:0,  anchor:"start"},
+  "Klaten":        {dx:0,  dy:14, anchor:"middle"},
+  "Sukoharjo":     {dx:14, dy:0,  anchor:"start"},
+  "Wonogiri":      {dx:0,  dy:14, anchor:"middle"},
+  "Karanganyar":   {dx:14, dy:0,  anchor:"start"},
+  "Sragen":        {dx:14, dy:0,  anchor:"start"},
+  "Grobogan":      {dx:14, dy:0,  anchor:"start"},
+  "Blora":         {dx:14, dy:0,  anchor:"start"},
+  "Rembang":       {dx:14, dy:0,  anchor:"start"},
+  "Pati":          {dx:14, dy:0,  anchor:"start"},
+  "Kudus":         {dx:14, dy:0,  anchor:"start"},
+  "Jepara":        {dx:0,  dy:-14,anchor:"middle"},
+  "Demak":         {dx:14, dy:0,  anchor:"start"},
+  "Semarang":      {dx:-14,dy:0,  anchor:"end"},
+  "Temanggung":    {dx:-14,dy:0,  anchor:"end"},
+  "Kendal":        {dx:0,  dy:-14,anchor:"middle"},
+  "Batang":        {dx:0,  dy:-14,anchor:"middle"},
+  "Pekalongan":    {dx:-14,dy:0,  anchor:"end"},
+  "Pemalang":      {dx:0,  dy:-14,anchor:"middle"},
+  "Tegal":         {dx:-14,dy:0,  anchor:"end"},
+  "Brebes":        {dx:-14,dy:0,  anchor:"end"},
+  "Kota Magelang": {dx:14, dy:0,  anchor:"start"},
+  "Surakarta":     {dx:14, dy:0,  anchor:"start"},
+  "Salatiga":      {dx:14, dy:0,  anchor:"start"},
+  "Kota Semarang": {dx:0,  dy:-14,anchor:"middle"},
+  "Kota Pekalongan":{dx:0, dy:14, anchor:"middle"},
+  "Kota Tegal":    {dx:0,  dy:14, anchor:"middle"}
+};
+
+function getColor(rec){
+  if(!rec||rec.tot===0)return'#c8c8c4';
+  if(rec.pos===0)return'#B5D4F4';
+  if(rec.pos<=2)return'#FAC775';
+  if(rec.pos<=10)return'#D85A30';
+  return'#A32D2D';
+}
+
+function isDark(rec){
+  return rec&&rec.pos>2;
+}
+
+let currentYear=2020,currentView='map';
+
+function renderMap(year){
+  const data=CFT[year]||{};
+  const svg=d3.select('#map-svg');
+  svg.selectAll('*').remove();
+
+  const pts=DIST.map(d=>{
+    const[x,y]=proj([d.lon,d.lat]);
+    return{name:d.name,x,y};
+  });
+
+  const pad=100;
+  const buf=[];
+  for(let bx=0;bx<=4;bx++)for(let by=0;by<=3;by++){
+    buf.push({name:'_b'+bx+'_'+by, x:-pad+bx*(W+2*pad)/4, y:-pad+by*(H+2*pad)/3});
+  }
+  const allPts=[...pts,...buf];
+  const delaunay=d3.Delaunay.from(allPts,d=>d.x,d=>d.y);
+  const voronoi=delaunay.voronoi([-pad,-pad,W+pad,H+pad]);
+
+  // Sea bg
+  svg.append('rect').attr('width',W).attr('height',H).attr('fill','#cddff0').attr('rx',8);
+
+  // Clip
+  svg.append('defs').html(`<clipPath id="mc"><rect width="${W}" height="${H}" rx="8"/></clipPath>`);
+  const gc=svg.append('g').attr('clip-path','url(#mc)');
+  const gl=svg.append('g'); // labels on top, unclipped
+
+  // Draw cells
+  pts.forEach((pt,i)=>{
+    const cell=voronoi.cellPolygon(i);
+    if(!cell)return;
+    const rec=data[pt.name];
+    gc.append('path')
+      .attr('class','cell')
+      .attr('d','M'+cell.map(p=>p.join(',')).join('L')+'Z')
+      .attr('fill',getColor(rec))
+      .on('mousemove',ev=>{
+        const tt=document.getElementById('tip');
+        tt.style.display='block';
+        tt.style.left=(ev.clientX+14)+'px';
+        tt.style.top=(ev.clientY-10)+'px';
+        if(rec){
+          const pct=rec.tot>0?(rec.pos/rec.tot*100).toFixed(1):'0';
+          tt.innerHTML=`<strong>${pt.name}</strong><br>Positif: <strong>${rec.pos}</strong> / ${rec.tot} sampel<br>Prevalensi: ${pct}%<br>Hewan: ${rec.hwn}`;
+        }else{
+          tt.innerHTML=`<strong>${pt.name}</strong><br><span style="color:var(--color-text-secondary,#aaa)">Tidak ada data CFT</span>`;
+        }
+      })
+      .on('mouseleave',()=>{document.getElementById('tip').style.display='none';})
+      .on('click',()=>{
+        const msg=rec
+          ?`Ceritakan lebih lanjut tentang kasus Brucellosis di ${pt.name} tahun ${year}: ${rec.pos} positif dari ${rec.tot} sampel, hewan ${rec.hwn}`
+          :`Mengapa tidak ada data CFT Brucellosis di ${pt.name} tahun ${year}?`;
+        if(typeof sendPrompt==='function')sendPrompt(msg);
+      });
+  });
+
+  // Centroid dots
+  pts.forEach(pt=>{
+    gc.append('circle')
+      .attr('cx',pt.x).attr('cy',pt.y).attr('r',2.5)
+      .attr('fill','rgba(255,255,255,0.6)').attr('stroke','rgba(0,0,0,0.2)').attr('stroke-width',0.5)
+      .attr('pointer-events','none');
+  });
+
+  // Labels with leader lines
+  pts.forEach(pt=>{
+    const rec=data[pt.name];
+    const cfg=LABEL_CONFIG[pt.name]||{dx:0,dy:-16,anchor:'middle'};
+    const lx=pt.x+cfg.dx;
+    const ly=pt.y+cfg.dy;
+    const hasLeader=Math.abs(cfg.dx)>0||Math.abs(cfg.dy)>0;
+
+    // Short name
+    const rawName=pt.name.replace(/^(Kabupaten|Kota) /,'Kota ').replace(/^Kota Kota /,'Kota ');
+    // Further shorten if needed
+    const displayName=rawName;
+
+    // Leader line
+    if(hasLeader){
+      gl.append('line')
+        .attr('x1',pt.x).attr('y1',pt.y)
+        .attr('x2',lx).attr('y2',ly)
+        .attr('stroke','rgba(0,0,0,0.28)').attr('stroke-width',0.8)
+        .attr('pointer-events','none');
+    }
+
+    // Badge background for label
+    const fs=9;
+    const textLen=displayName.length*fs*0.58;
+    const bw=textLen+10;
+    const bh=13;
+    const bx=cfg.anchor==='middle'?lx-bw/2:cfg.anchor==='end'?lx-bw-2:lx+2;
+    const by=ly-bh/2;
+
+    gl.append('rect')
+      .attr('x',bx).attr('y',by)
+      .attr('width',bw).attr('height',bh)
+      .attr('rx',3)
+      .attr('fill','rgba(255,255,255,0.82)')
+      .attr('stroke','rgba(0,0,0,0.08)').attr('stroke-width',0.5)
+      .attr('pointer-events','none');
+
+    gl.append('text')
+      .attr('x',lx).attr('y',ly)
+      .attr('text-anchor',cfg.anchor)
+      .attr('dominant-baseline','middle')
+      .attr('font-size',fs+'px')
+      .attr('font-family','Segoe UI,Arial,sans-serif')
+      .attr('font-weight','600')
+      .attr('fill','#1a1a1a')
+      .attr('pointer-events','none')
+      .text(displayName);
+
+    // Positif badge
+    if(rec&&rec.pos>0){
+      const badgeTxt='▲'+rec.pos;
+      const bfs=10;
+      const badgeW=badgeTxt.length*bfs*0.6+10;
+      const badgeH=15;
+      // place badge below or above name depending on dy
+      const bdx=cfg.anchor==='end'?lx-badgeW/2:cfg.anchor==='start'?lx+bw/2-badgeW/2:lx;
+      const bdy=cfg.dy<0?ly+bh/2+10:ly-bh/2-10;
+
+      const bgColor=rec.pos>10?'#A32D2D':rec.pos>2?'#D85A30':'#FAC775';
+      const fgColor=rec.pos>2?'#fff':'#5a3000';
+
+      gl.append('rect')
+        .attr('x',bdx-badgeW/2).attr('y',bdy-badgeH/2)
+        .attr('width',badgeW).attr('height',badgeH)
+        .attr('rx',4)
+        .attr('fill',bgColor)
+        .attr('pointer-events','none');
+
+      gl.append('text')
+        .attr('x',bdx).attr('y',bdy)
+        .attr('text-anchor','middle').attr('dominant-baseline','middle')
+        .attr('font-size',bfs+'px')
+        .attr('font-family','Segoe UI,Arial,sans-serif')
+        .attr('font-weight','700')
+        .attr('fill',fgColor)
+        .attr('pointer-events','none')
+        .text(badgeTxt);
+    }
+  });
+
+  // Map border
+  svg.append('rect').attr('width',W).attr('height',H)
+    .attr('fill','none').attr('stroke','#999').attr('stroke-width','0.8').attr('rx',8);
+
+  // North arrow
+  const na=svg.append('g').attr('transform',`translate(${W-22},20)`);
+  na.append('polygon').attr('points','0,-9 3.5,5 0,1 -3.5,5').attr('fill','#444');
+  na.append('text').attr('text-anchor','middle').attr('font-size','9px')
+    .attr('fill','#444').attr('font-family','Segoe UI,Arial,sans-serif').attr('dy','20').text('U');
+
+  const tp=Object.values(data).reduce((s,r)=>s+r.pos,0);
+  const kp=Object.keys(data).filter(k=>data[k].pos>0).length;
+  const kd=Object.keys(data).length;
+  document.getElementById('sumbar').innerHTML=
+    `<b>Tahun ${year}</b> — Total positif CFT: <b>${tp} sampel</b> | <b>${kp} kab/kota</b> terkonfirmasi | Diuji: ${kd} kab/kota`;
+  document.getElementById('mtitle').textContent=`Distribusi Brucellosis CFT Positif – Jawa Tengah ${year}`;
+  document.getElementById('msub').textContent=`Hover untuk detail · ▲ = jumlah sampel positif`;
+}
+
+function renderTrend(){
+  const years=[2020,2021,2022,2023,2024,2025];
+  const totPos=years.map(y=>Object.values(CFT[y]).reduce((s,r)=>s+r.pos,0));
+  const kabPos=years.map(y=>Object.keys(CFT[y]).filter(k=>CFT[y][k].pos>0).length);
+  const svg=d3.select('#chart-svg');
+  svg.selectAll('*').remove();
+  const cW=760,cH=260,ml=48,mr=52,mt=16,mb=44;
+  const iW=cW-ml-mr,iH=cH-mt-mb;
+  const xS=d3.scaleBand().domain(years).range([0,iW]).padding(0.38);
+  const y1S=d3.scaleLinear().domain([0,d3.max(totPos)*1.25]).range([iH,0]);
+  const y2S=d3.scaleLinear().domain([0,d3.max(kabPos)+1]).range([iH,0]);
+  const g=svg.append('g').attr('transform',`translate(${ml},${mt})`);
+  y1S.ticks(5).forEach(v=>{
+    g.append('line').attr('x1',0).attr('x2',iW).attr('y1',y1S(v)).attr('y2',y1S(v))
+      .attr('stroke','#eee').attr('stroke-width',1);
+  });
+  g.selectAll('.bar').data(years).join('rect').attr('class','bar')
+    .attr('x',d=>xS(d)).attr('y',(_,i)=>y1S(totPos[i]))
+    .attr('width',xS.bandwidth()).attr('height',(_,i)=>iH-y1S(totPos[i]))
+    .attr('fill','#D85A30').attr('rx',3).attr('opacity',.85);
+  years.forEach((yr,i)=>{
+    if(!totPos[i])return;
+    g.append('text').attr('x',xS(yr)+xS.bandwidth()/2).attr('y',y1S(totPos[i])-5)
+      .attr('text-anchor','middle').attr('font-size','11px').attr('fill','#a32d2d')
+      .attr('font-weight','600').attr('font-family','Segoe UI,Arial,sans-serif').text(totPos[i]);
+  });
+  const lg=d3.line().x((_,i)=>xS(years[i])+xS.bandwidth()/2).y((_,i)=>y2S(kabPos[i])).curve(d3.curveMonotoneX);
+  g.append('path').datum(kabPos).attr('d',lg).attr('fill','none')
+    .attr('stroke','#185FA5').attr('stroke-width',2).attr('stroke-dasharray','5 3');
+  years.forEach((yr,i)=>{
+    g.append('circle').attr('cx',xS(yr)+xS.bandwidth()/2).attr('cy',y2S(kabPos[i]))
+      .attr('r',4.5).attr('fill','#185FA5').attr('stroke','#fff').attr('stroke-width',1.5);
+    g.append('text').attr('x',xS(yr)+xS.bandwidth()/2).attr('y',y2S(kabPos[i])-9)
+      .attr('text-anchor','middle').attr('font-size','10px').attr('fill','#0c447c')
+      .attr('font-family','Segoe UI,Arial,sans-serif').text(kabPos[i]);
+  });
+  const xA=d3.axisBottom(xS).tickFormat(d=>d);
+  const y1A=d3.axisLeft(y1S).ticks(5);
+  const y2A=d3.axisRight(y2S).ticks(5);
+  g.append('g').attr('transform',`translate(0,${iH})`).call(xA)
+    .selectAll('text').style('font-size','11px').style('font-family','Segoe UI,Arial,sans-serif');
+  g.append('g').call(y1A).selectAll('text').style('font-size','10px');
+  g.append('g').attr('transform',`translate(${iW},0)`).call(y2A)
+    .selectAll('text').style('font-size','10px').style('fill','#185FA5');
+  g.append('text').attr('x',-iH/2).attr('y',-36).attr('transform','rotate(-90)')
+    .attr('text-anchor','middle').attr('font-size','10px').attr('fill','#666')
+    .attr('font-family','Segoe UI,Arial,sans-serif').text('Jumlah sampel positif CFT');
+}
+
+function setYear(y){
+  currentYear=y;
+  document.querySelectorAll('.year-btn').forEach(b=>b.classList.toggle('active',+b.textContent===y));
+  if(currentView==='map')renderMap(y);
+}
+function setView(v){
+  currentView=v;
+  document.getElementById('vbtn-map').classList.toggle('active',v==='map');
+  document.getElementById('vbtn-trend').classList.toggle('active',v==='trend');
+  document.getElementById('map-wrap').style.display=v==='map'?'':'none';
+  document.getElementById('chart-wrap').style.display=v==='trend'?'block':'none';
+  if(v==='map')renderMap(currentYear);
+  else renderTrend();
+}
+document.addEventListener('scroll',()=>document.getElementById('tip').style.display='none');
+renderMap(2020);
+</script>
